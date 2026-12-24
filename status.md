@@ -37,7 +37,7 @@ build and validate the system first, documentation after the team has diagnosed 
 ### Known limitations (to discuss in the report)
 * Python's `ssl` module cannot staple OCSP; the stapling measurement uses OpenSSL `s_server` as a stand-in front-end.
 * The lab TSA (pyHanko's test TSA) is RSA-only, so the TSA certificate is RSA-3072.
-* Operator identities are role-played names (no individual logins); CA keys are software-protected (no HSM/TPM — EX2 not chosen).
+* Local operator accounts now require password + TOTP for the admin console and privileged CLI actions; roles remain lab-configured in `operators.json`, not backed by organization SSO. CA keys are software-protected (no HSM/TPM — EX2 not chosen).
 * Werkzeug development server is used for the services (fine for the lab, not for production).
 * Downgrade tests cannot try SSLv3 (the local OpenSSL has it compiled out).
 * TLS 1.3 client-certificate refusals: Windows sometimes resets the connection before the alert arrives, so the branch client also diagnoses its own certificate to give staff a precise message.

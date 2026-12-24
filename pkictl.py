@@ -6,6 +6,7 @@ Run ``python pkictl.py -h`` for the command list, or see docs/RUNBOOK.md
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import sys
 import warnings
@@ -15,11 +16,39 @@ warnings.filterwarnings("ignore", message=".*DSA is deprecated.*")
 
 from cryptography import x509  # noqa: E402
 
-from pki import ca, expiry, keystore, logutil, policy, ra, settings, store, translog  # noqa: E402
+from pki import ca, expiry, keystore, logutil, operator_auth, policy, ra, settings, store, translog  # noqa: E402
 
 
 def _print(obj):
     print(json.dumps(obj, indent=2, default=str))
+
+
+def _actor(required_roles: tuple[str, ...]) -> str:
+    name = input("Operator ID: ").strip()
+    password = getpass.getpass("Password: ")
+    code = getpass.getpass("Authenticator code: ").strip()
+    try:
+        identity = operator_auth.authenticate(name, password, code)
+    except operator_auth.AuthenticationError as e:
+        raise SystemExit(str(e)) from e
+    if not any(role in identity.roles for role in required_roles):
+        raise SystemExit(f"Authenticated operator lacks a required role: {', '.join(required_roles)}")
+    return identity.name
+
+
+def cmd_operator_enroll(a):
+    password = getpass.getpass(f"New password for {a.name}: ")
+    confirmation = getpass.getpass("Confirm password: ")
+    if password != confirmation:
+        raise SystemExit("Passwords did not match.")
+    try:
+        uri, secret = operator_auth.enroll_operator(a.name, password, reset=a.reset)
+    except ValueError as e:
+        raise SystemExit(str(e)) from e
+    action = "reset" if a.reset else "enrolled"
+    print(f"Account {action}. Add this account to an authenticator app now; the seed is shown only once.")
+    print(f"TOTP seed: {secret}")
+    print(f"Provisioning URI: {uri}")
 
 
 def cmd_bootstrap(a):
@@ -35,27 +64,32 @@ def cmd_keygen(a):
 
 
 def cmd_request(a):
-    rid = ra.submit_issue(a.requester, a.profile, Path(a.csr).read_bytes(), channel=a.channel, urgent=a.urgent,
+    requester = _actor(("ra", "requester"))
+    rid = ra.submit_issue(requester, a.profile, Path(a.csr).read_bytes(), channel=a.channel, urgent=a.urgent,
                           reason=a.reason or "")
     print(f"request #{rid} submitted; needs {policy.PROFILES[a.profile].approvals_required} independent approval(s)")
 
 
 def cmd_revoke_request(a):
-    rid = ra.submit_revoke(a.requester, a.serial, a.reason, channel=a.channel, urgent=a.urgent)
+    requester = _actor(("ra", "requester"))
+    rid = ra.submit_revoke(requester, a.serial, a.reason, channel=a.channel, urgent=a.urgent)
     print(f"revocation request #{rid} submitted")
 
 
 def cmd_key_release(a):
-    ra.submit_key_release(a.requester, a.what, channel=a.channel, urgent=True)
+    requester = _actor(("ra", "requester"))
+    ra.submit_key_release(requester, a.what, channel=a.channel, urgent=True)
 
 
 def cmd_approve(a):
-    ra.approve(a.id, a.approver, a.oob)
-    print(f"request #{a.id} approved by {a.approver}")
+    approver = _actor(("approver", "ca-operator"))
+    ra.approve(a.id, approver, a.oob)
+    print(f"request #{a.id} approved by {approver}")
 
 
 def cmd_execute(a):
-    cert = ra.execute(a.id, a.operator)
+    operator = _actor(("ca-operator",))
+    cert = ra.execute(a.id, operator)
     if cert is not None:
         out = Path(a.out) if a.out else None
         if out:
@@ -68,6 +102,7 @@ def cmd_execute(a):
 
 def cmd_renew(a):
     """Renew a deployed certificate: new key + CSR on the host, same name and profile."""
+    requester = _actor(("ra", "requester"))
     host_dir = Path(a.host_dir)
     old = keystore.load_cert(host_dir / f"{a.basename}.cert.pem")
     prof = policy.profile_of(old)
@@ -79,15 +114,16 @@ def cmd_renew(a):
     staged = host_dir / "renewal"
     csr = keystore.new_key_and_csr(staged, a.basename, kind, cn,
                                    san_type=policy.PROFILES[prof].san_type)
-    rid = ra.submit_issue(a.requester, prof, csr.read_bytes(), channel="ticket",
+    rid = ra.submit_issue(requester, prof, csr.read_bytes(), channel="ticket",
                           reason=f"renewal of {format(old.serial_number, 'x')}")
     print(f"renewal request #{rid} for {cn} ({prof}); new key staged in {staged}")
-    print(f"next: pkictl approve --id {rid} ...; pkictl execute --id {rid} --operator <ca-operator>; "
+    print(f"next: pkictl approve --id {rid} ...; pkictl execute --id {rid}; "
           f"pkictl install --host-dir {host_dir} --basename {a.basename} --id {rid}")
 
 
 def cmd_install(a):
     """Install a staged renewal: move key + new cert into place (keeps .old backups)."""
+    _actor(("ca-operator",))
     host_dir = Path(a.host_dir)
     staged = host_dir / "renewal"
     row = store.request_row(a.id)
@@ -107,6 +143,7 @@ def cmd_install(a):
 
 
 def cmd_list(a):
+    _actor(("ca-operator",))
     rows = store.all_certs()
     for r in rows:
         print(f"{r['serial'][:16]:16}  {r['profile']:15} {r['status']:8} {r['not_after'][:10]}  {r['name']}"
@@ -114,6 +151,7 @@ def cmd_list(a):
 
 
 def cmd_requests(a):
+    _actor(("ca-operator",))
     with store.connect() as con:
         for r in con.execute("SELECT * FROM requests ORDER BY id"):
             print(f"#{r['id']:<3} {r['kind']:11} {r['status']:8} by {r['requester']:16} via {r['channel']:8} "
@@ -122,47 +160,55 @@ def cmd_requests(a):
 
 
 def cmd_crl(a):
+    _actor(("ca-operator",))
     crl = ca.generate_crl()
     print(f"CRL published, {len(list(crl))} revoked, nextUpdate {crl.next_update_utc}")
 
 
 def cmd_root_crl(a):
+    _actor(("ca-operator",))
     ca.sign_root_crl()
     print("root CRL signed (root key used -- recorded in root_usage.log)")
 
 
 def cmd_monitor(a):
+    _actor(("ca-operator",))
     res = translog.monitor()
     _print(res)
     sys.exit(1 if any(f["severity"] in ("HIGH", "CRITICAL") for f in res["findings"]) else 0)
 
 
 def cmd_expiry(a):
+    _actor(("ca-operator",))
     items = expiry.scan(raise_alerts=not a.quiet)
     for it in sorted(items, key=lambda i: i["days_left"]):
         print(f"{it['severity']:8} {it['days_left']:>8} d  {it['source']:8} {it['name']:40} {it.get('file', '')}")
 
 
 def cmd_break_glass(a):
+    operator = _actor(("ca-operator",))
     csr = x509.load_pem_x509_csr(Path(a.csr).read_bytes())
-    cert = ca.sign(csr, a.profile, requester=a.operator, break_glass=True,
-                   validity_days=a.days, approvals=[{"by": a.operator, "oob_ref": a.why}])
+    cert = ca.sign(csr, a.profile, requester=operator, break_glass=True,
+                   validity_days=a.days, approvals=[{"by": operator, "oob_ref": a.why}])
     if a.out:
         keystore.save_cert(cert, Path(a.out), chain=[ca.issuing_cert()])
     print(f"BREAK-GLASS issued serial {format(cert.serial_number, 'x')} -- the transparency monitor will flag it")
 
 
 def cmd_ack(a):
-    translog.acknowledge(a.serial, a.why, a.by)
+    actor = _actor(("ca-operator",))
+    translog.acknowledge(a.serial, a.why, actor)
     print("acknowledged")
 
 
 def cmd_alerts(a):
+    _actor(("ca-operator",))
     for r in logutil.read("alerts")[-a.n:]:
         print(f"{r['ts']}  {r['severity']:8} {r['source']:22} {r['message']}")
 
 
 def cmd_show(a):
+    _actor(("ca-operator",))
     r = store.cert_row(a.serial)
     if r is None:
         sys.exit("unknown serial")
@@ -182,6 +228,11 @@ def main(argv=None):
     s.add_argument("--force", action="store_true", help="wipe an existing lab first")
     s.set_defaults(f=cmd_bootstrap)
 
+    s = sub.add_parser("operator-enroll", help="enroll a registered operator (trusted local setup)")
+    s.add_argument("--name", required=True)
+    s.add_argument("--reset", action="store_true", help="replace lost credentials from the trusted lab computer")
+    s.set_defaults(f=cmd_operator_enroll)
+
     s = sub.add_parser("keygen", help="generate key + CSR on a host")
     s.add_argument("--host-dir", required=True)
     s.add_argument("--basename", required=True)
@@ -192,7 +243,6 @@ def main(argv=None):
     s.set_defaults(f=cmd_keygen)
 
     s = sub.add_parser("request", help="submit an issuance request (RA)")
-    s.add_argument("--requester", required=True)
     s.add_argument("--profile", required=True, choices=[k for k, v in policy.PROFILES.items() if v.requestable])
     s.add_argument("--csr", required=True)
     s.add_argument("--channel", default="ticket")
@@ -201,7 +251,6 @@ def main(argv=None):
     s.set_defaults(f=cmd_request)
 
     s = sub.add_parser("revoke-request", help="submit a revocation request")
-    s.add_argument("--requester", required=True)
     s.add_argument("--serial", required=True)
     s.add_argument("--reason", default="unspecified", choices=sorted(ca.REASONS))
     s.add_argument("--channel", default="ticket")
@@ -209,27 +258,23 @@ def main(argv=None):
     s.set_defaults(f=cmd_revoke_request)
 
     s = sub.add_parser("key-release-request", help="(always refused) request a private key")
-    s.add_argument("--requester", required=True)
     s.add_argument("--what", required=True)
     s.add_argument("--channel", default="phone")
     s.set_defaults(f=cmd_key_release)
 
     s = sub.add_parser("approve", help="approve a request after out-of-band verification")
     s.add_argument("--id", type=int, required=True)
-    s.add_argument("--approver", required=True)
     s.add_argument("--oob", required=True, help="call-back reference to the PRE-REGISTERED contact")
     s.set_defaults(f=cmd_approve)
 
     s = sub.add_parser("execute", help="CA operator executes an approved request")
     s.add_argument("--id", type=int, required=True)
-    s.add_argument("--operator", required=True)
     s.add_argument("--out", help="write issued certificate (+chain) here")
     s.set_defaults(f=cmd_execute)
 
     s = sub.add_parser("renew", help="stage a renewal (new key) for a deployed certificate")
     s.add_argument("--host-dir", required=True)
     s.add_argument("--basename", required=True)
-    s.add_argument("--requester", default="it-officer-1")
     s.set_defaults(f=cmd_renew)
 
     s = sub.add_parser("install", help="install an executed renewal on its host")
@@ -256,7 +301,6 @@ def main(argv=None):
     s = sub.add_parser("break-glass-issue", help="DANGEROUS: issue bypassing RA (always alerted)")
     s.add_argument("--csr", required=True)
     s.add_argument("--profile", required=True, choices=list(policy.PROFILES))
-    s.add_argument("--operator", required=True)
     s.add_argument("--why", required=True)
     s.add_argument("--days", type=int)
     s.add_argument("--out")
@@ -265,7 +309,6 @@ def main(argv=None):
     s = sub.add_parser("ack", help="acknowledge a reviewed monitor finding")
     s.add_argument("--serial", required=True)
     s.add_argument("--why", required=True)
-    s.add_argument("--by", required=True)
     s.set_defaults(f=cmd_ack)
 
     a = p.parse_args(argv)

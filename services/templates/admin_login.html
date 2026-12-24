@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Operator sign in — {{ org.name }}{% endblock %}
+{% block body %}
+<section class="section alt"><div class="container" style="max-width:560px">
+  <div class="card" style="padding:40px">
+    <h1>IT operator sign in</h1>
+    <p class="muted">Use your named lab account and authenticator-app code. This console is available only on the lab computer.</p>
+    {% if error %}<div class="alert bad">{{ error }}</div>{% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <label class="field">Operator ID<input class="input" name="operator" required autocomplete="username"></label>
+      <label class="field">Password<input class="input" type="password" name="password" required autocomplete="current-password"></label>
+      <label class="field">Authenticator code<input class="input" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>
+      <button class="btn btn-primary btn-block">Sign in</button>
+    </form>
+    <p class="small muted" style="margin-top:20px">Lab only: enroll accounts with <code>python pkictl.py operator-enroll --name &lt;operator-id&gt;</code>.</p>
+  </div>
+</div></section>
+{% endblock %}

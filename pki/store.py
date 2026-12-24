@@ -41,19 +41,39 @@ CREATE TABLE IF NOT EXISTS requests (
     note          TEXT
 );
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS operator_credentials (
+    operator          TEXT PRIMARY KEY,
+    password_hash     TEXT NOT NULL,
+    totp_secret       BLOB NOT NULL,
+    enabled           INTEGER NOT NULL DEFAULT 1,
+    failed_attempts   INTEGER NOT NULL DEFAULT 0,
+    locked_until      TEXT,
+    last_totp_counter INTEGER NOT NULL DEFAULT -1,
+    created_at        TEXT NOT NULL,
+    updated_at        TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS certificates_request_id
+    ON certificates(request_id) WHERE request_id IS NOT NULL;
 """
 
 
 @contextmanager
-def connect():
+def connect(*, immediate: bool = False):
     lab = settings.lab()
     lab.issuing_ca.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(lab.ca_db, timeout=10)
     con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys=ON")
+    con.execute("PRAGMA busy_timeout=10000")
     try:
         con.executescript(SCHEMA)
+        if immediate:
+            con.execute("BEGIN IMMEDIATE")
         yield con
         con.commit()
+    except BaseException:
+        con.rollback()
+        raise
     finally:
         con.close()
 
@@ -70,7 +90,7 @@ def set_meta(key: str, value: str) -> None:
 
 
 def next_counter(key: str) -> int:
-    with connect() as con:
+    with connect(immediate=True) as con:
         row = con.execute("SELECT v FROM meta WHERE k=?", (key,)).fetchone()
         n = int(row["v"]) + 1 if row else 1
         con.execute("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (key, str(n)))

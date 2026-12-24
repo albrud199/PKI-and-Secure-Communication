@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
@@ -53,24 +54,110 @@ def passphrase(kind: str) -> bytes:
     return val.encode()
 
 
-def new_lab_secrets() -> Path:
-    """Create random lab passphrases in <lab>/.lab-secrets.json (git-ignored).
-
-    Lab convenience only: in production each passphrase belongs to a different
-    person / a TPM-sealed secret, never to a file next to the keys.
-    """
+def _read_lab_secrets(path: Path) -> dict[str, str]:
     import json
+
+    if not path.exists():
+        return {}
+    loaded_value: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(loaded_value, dict):
+        raise ValueError(f"{path} must contain a JSON object")
+    loaded = cast(dict[object, object], loaded_value)
+    data: dict[str, str] = {}
+    for key, value in loaded.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise ValueError(f"{path} must contain only string keys and values")
+        data[key] = value
+    return data
+
+
+def secret(kind: str) -> bytes:
+    """Load a stable application secret from the environment or lab secrets file."""
+    names = {
+        "SESSION": "DHRU_FLASK_SECRET_KEY",
+        "OPERATOR_VAULT": "DHRU_OPERATOR_VAULT_KEY",
+    }
+    try:
+        var = names[kind]
+    except KeyError as e:
+        raise ValueError(f"unsupported secret kind {kind!r}") from e
+    val = os.environ.get(var)
+    if not val:
+        secrets_file = lab().root / ".lab-secrets.json"
+        if secrets_file.exists():
+            data = _read_lab_secrets(secrets_file)
+            val = data.get(var)
+            if not val:
+                if kind == "OPERATOR_VAULT" and _operator_credentials_exist():
+                    raise ValueError(f"{var} is missing; restore it from a protected backup before signing in")
+                val = _new_runtime_secret(kind)
+                data[var] = val
+                _write_lab_secrets(secrets_file, data)
+        else:
+            if (lab().root_ca / "root.key.pem").exists() or (lab().issuing_ca / "issuing.key.pem").exists():
+                raise ValueError(f"{secrets_file} is missing; restore it before starting the lab")
+            val = _new_runtime_secret(kind)
+            secrets_file.parent.mkdir(parents=True, exist_ok=True)
+            _write_lab_secrets(secrets_file, {var: val})
+    if not val or len(val) < 32:
+        raise ValueError(f"{var} is missing or too short; run pkictl.py bootstrap or configure it securely")
+    return val.encode()
+
+
+def _new_runtime_secret(kind: str) -> str:
+    import base64
     import secrets
 
-    path = lab().root / ".lab-secrets.json"
-    if path.exists():
-        return path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({f"DHRU_{k}_PASS": secrets.token_urlsafe(24) for k in ("ROOT", "CA", "KEY")}, indent=2))
+    if kind == "OPERATOR_VAULT":
+        return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    return secrets.token_urlsafe(48)
+
+
+def _operator_credentials_exist() -> bool:
+    import sqlite3
+
+    db_path = lab().ca_db
+    if not db_path.exists():
+        return False
+    con = sqlite3.connect(db_path)
+    try:
+        table = con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='operator_credentials'"
+        ).fetchone()
+        return bool(table and con.execute("SELECT 1 FROM operator_credentials LIMIT 1").fetchone())
+    finally:
+        con.close()
+
+
+def _write_lab_secrets(path: Path, data: dict[str, str]) -> None:
+    import json
+
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
     try:
         os.chmod(path, 0o600)
     except OSError:
         pass
+
+
+def new_lab_secrets() -> Path:
+    """Create random lab credentials and runtime keys in the ignored lab secrets file.
+
+    Lab convenience only: in production each passphrase belongs to a different
+    person / a TPM-sealed secret, never to a file next to the keys.
+    """
+    import base64
+    import secrets
+
+    path = lab().root / ".lab-secrets.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = _read_lab_secrets(path)
+    for k in ("ROOT", "CA", "KEY"):
+        data.setdefault(f"DHRU_{k}_PASS", secrets.token_urlsafe(24))
+    data.setdefault("DHRU_FLASK_SECRET_KEY", secrets.token_urlsafe(48))
+    data.setdefault("DHRU_OPERATOR_VAULT_KEY", base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii"))
+    _write_lab_secrets(path, data)
     return path
 
 

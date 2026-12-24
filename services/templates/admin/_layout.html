@@ -2,6 +2,8 @@
 {% block body %}
 <div class="admin-shell">
   <aside class="admin-side">
+    <div class="small muted">Signed in as <b>{{ operator_name }}</b></div>
+    <form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn btn-outline btn-sm">Sign out</button></form>
     <h5>Operations</h5>
     {% for href, ic, label in [('/admin','grid','Overview'),('/admin/certificates','key','Certificates & expiry'),('/admin/alerts','bell','Alerts'),('/admin/requests','inbox','RA requests'),('/admin/connections','activity','Connection log'),('/admin/transparency','eye','Transparency monitor'),('/admin/bookings','calendar','Bookings, shares & messages'),('/admin/studio','pen','Pathologist studio')] %}
       <a href="{{ href }}" class="{{ 'active' if path == href }}">{{ icon(ic) }} {{ label }}</a>{% endfor %}

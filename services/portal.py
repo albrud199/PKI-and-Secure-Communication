@@ -35,7 +35,8 @@ from cryptography import x509  # noqa: E402
 from flask import (Flask, abort, redirect, render_template, request,  # noqa: E402
                    send_file, session, url_for)
 
-from pki import bootstrap, expiry, keystore, logutil, policy, reports, settings, store, tlsconf, translog  # noqa: E402
+from pki import (bootstrap, expiry, keystore, logutil, operator_auth, policy, reports, settings, store, tlsconf,
+                 translog)  # noqa: E402
 from services import content  # noqa: E402
 
 UTC = dt.timezone.utc
@@ -117,7 +118,7 @@ def evidence_items() -> list[dict]:
 def create_app() -> Flask:
     app = Flask(__name__, static_folder="static", template_folder="templates")
     lab = settings.lab()
-    app.secret_key = secrets.token_bytes(32)
+    app.secret_key = settings.secret("SESSION")
     app.config.update(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict",
                       MAX_CONTENT_LENGTH=10 * 1024 * 1024, PERMANENT_SESSION_LIFETIME=900,
                       SEND_FILE_MAX_AGE_DEFAULT=3600)
@@ -166,6 +167,14 @@ def create_app() -> Flask:
     def guard_local_only():
         if request.path.startswith(("/admin", "/lab/")) and request.remote_addr not in LOCAL:
             abort(403)
+        if request.path.startswith("/admin") and request.endpoint != "admin_login":
+            name = session.get("operator")
+            identity = operator_auth.identity_for(name) if isinstance(name, str) else None
+            if identity is None:
+                session.pop("operator", None)
+                return redirect(url_for("admin_login", next=request.full_path))
+            if "portal-admin" not in identity.roles:
+                abort(403)
 
     @app.after_request
     def security_headers(resp):
@@ -183,9 +192,11 @@ def create_app() -> Flask:
     def globals_():
         if "csrf" not in session:
             session["csrf"] = secrets.token_urlsafe(24)
+        operator = session.get("operator")
         return {"org": content.ORG, "tls_version": request.environ.get("SSL_PROTOCOL"),
                 "tls_cipher": request.environ.get("SSL_CIPHER"), "csrf_token": session["csrf"],
                 "logged_in": bool(session.get("phone")), "is_local": request.remote_addr in LOCAL,
+                "operator_logged_in": isinstance(operator, str), "operator_name": operator,
                 "year": _now().year, "path": request.path, "sec": sec_status()}
 
     def check_csrf():
@@ -199,6 +210,35 @@ def create_app() -> Flask:
     @app.errorhandler(410)
     def error_page(e):
         return render_template("error.html", code=e.code, message=getattr(e, "description", "")), e.code
+
+    @app.route("/admin/login", methods=["GET", "POST"])
+    def admin_login():
+        error = None
+        if request.method == "POST":
+            check_csrf()
+            name = request.form.get("operator", "").strip()
+            try:
+                identity = operator_auth.authenticate(name, request.form.get("password", ""),
+                                                      request.form.get("code", "").strip())
+            except operator_auth.AuthenticationError:
+                error = "Sign-in failed. Check your credentials, MFA code, or account lockout."
+            else:
+                session.clear()
+                session.permanent = True
+                session["operator"] = identity.name
+                session["csrf"] = secrets.token_urlsafe(24)
+                target = request.args.get("next", "")
+                if not target.startswith("/admin") or target.startswith("//"):
+                    target = url_for("admin_overview")
+                return redirect(target)
+        return render_template("admin_login.html", error=error)
+
+    @app.post("/admin/logout")
+    def admin_logout():
+        check_csrf()
+        session.pop("operator", None)
+        session["csrf"] = secrets.token_urlsafe(24)
+        return redirect(url_for("admin_login"))
 
     # ------------------------------------------------------- public pages
     @app.get("/")

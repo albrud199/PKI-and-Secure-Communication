@@ -1,0 +1,12 @@
+{
+  "id": "TC-24",
+  "requirement": "CR9, CR13",
+  "threat": "Operator impersonation, MFA replay, or duplicate concurrent CA execution",
+  "description": "Check encrypted operator enrollment, unique TOTP use, lockout, stable sessions, atomic counters and two simultaneous executions of one approved RA request",
+  "expected": "Replayed code and locked account refused; only one certificate issued for the request; session secret stable across app starts; counter values unique and contiguous",
+  "observed": {
+    "summary": "stable session=True; replay refused=True; manager portal access=False; credentials encrypted/hashed=True; non-admin denied=403; locked out=True; counter values=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; executions=1; certificates for request=1; status=done"
+  },
+  "passed": true,
+  "test": "tests/test_pki.py::test_tc24_operator_mfa_lockout_and_atomic_ra_execution"
+}

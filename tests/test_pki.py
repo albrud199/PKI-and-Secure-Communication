@@ -14,14 +14,17 @@ import socket
 import ssl
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+import pyotp
 from cryptography import x509
 
 from conftest import ROOT, log_since
 
-from pki import ca, expiry, keystore, logutil, policy, ra, reports, revcheck, settings, store, translog, tlsconf
+from pki import (ca, expiry, keystore, logutil, operator_auth, policy, ra, reports, revcheck, settings, store,
+                 translog, tlsconf)
 from clients.branch_client import BranchClient
 from services import upload_api
 from tools import tls_scan
@@ -603,7 +606,21 @@ def test_tc23_share_links_csrf_local_only_and_tamper_lab(lab, evidence):
 
     admin_remote = outsider.get("/admin", environ_base=remote).status_code
     studio_remote = outsider.post("/admin/studio/sign", data={}, environ_base=remote).status_code
-    admin_local = outsider.get("/admin", environ_base=local).status_code
+    anon_local = outsider.get("/admin", environ_base=local).status_code
+    _, operator_totp = operator_auth.enroll_operator(
+        "it-officer-1", "Lab-operator-password-1!", totp_secret="JBSWY3DPEHPK3PXP")
+    login_page = outsider.get("/admin/login", environ_base=local).data
+    admin_csrf = re.search(rb'name="csrf" value="([^"]+)"', login_page).group(1).decode()
+    login = outsider.post("/admin/login", data={
+        "csrf": admin_csrf, "operator": "it-officer-1", "password": "Lab-operator-password-1!",
+        "code": pyotp.TOTP(operator_totp).now(),
+    }, environ_base=local)
+    admin_page = outsider.get("/admin", environ_base=local)
+    admin_local = admin_page.status_code
+    logout_csrf = re.search(rb'name="csrf" value="([^"]+)"', admin_page.data).group(1).decode()
+    logout_no_csrf = outsider.post("/admin/logout", data={}, environ_base=local).status_code
+    logout = outsider.post("/admin/logout", data={"csrf": logout_csrf}, environ_base=local).status_code
+    anon_after_logout = outsider.get("/admin", environ_base=local).status_code
 
     t2 = re.search(rb'name="csrf" value="([^"]+)"', outsider.get("/tamper-lab", environ_base=remote).data).group(1)
     tl = outsider.post("/tamper-lab", data={"csrf": t2.decode(), "rid": "R-1003", "attack": "edit", "text": "UNFIT"},
@@ -611,15 +628,107 @@ def test_tc23_share_links_csrf_local_only_and_tamper_lab(lab, evidence):
     verdicts = re.findall(rb"(?:Original \(as issued\)|Forged copy): ([A-Z ]+)<", tl)
 
     ok = (no_csrf == 400 and foreign == 403 and r.status_code == 302 and opened.status_code == 200 and genuine
-          and after == 410 and admin_remote == 403 and studio_remote == 403 and admin_local == 200
+          and after == 410 and admin_remote == 403 and studio_remote == 403 and anon_local == 302
+          and login.status_code == 302 and admin_local == 200 and logout_no_csrf == 400 and logout == 302
+          and anon_after_logout == 302
           and verdicts == [b"GENUINE", b"MODIFIED"])
     evidence("TC-23", "CR5, CR8, CR9", "Report disclosure via sharing; CSRF; exposure of the IT console",
              "Patient creates, opens and withdraws a share link; forms posted without CSRF token; IT console "
              "opened from a non-local address; forged copy made in the public tamper lab",
              "Share works only while active (410 after withdrawal); no-CSRF 400; other patient's report 403; "
-             "console 403 remotely; forged copy MODIFIED",
+             "console 403 remotely and requires an enrolled operator with MFA locally; forged copy MODIFIED",
              {"summary": f"share create {r.status_code}, open {opened.status_code} (GENUINE={genuine}), after "
                          f"withdraw {after}; no CSRF {no_csrf}; other report {foreign}; /admin remote "
-                         f"{admin_remote}, studio remote {studio_remote}, local {admin_local}; tamper lab "
+                         f"{admin_remote}, studio remote {studio_remote}, anonymous local {anon_local}, "
+                         f"login {login.status_code}, authenticated local {admin_local}, logout "
+                         f"{logout_no_csrf}/{logout}; tamper lab "
                          f"{[v.decode() for v in verdicts]}"}, ok)
+    assert ok
+
+
+def test_tc24_operator_mfa_lockout_and_atomic_ra_execution(lab, evidence):
+    """Verify TOTP replay/lockout behavior, persistent session keys, and single execution under contention."""
+    from services import portal
+
+    app1, app2 = portal.create_app(), portal.create_app()
+    stable_session_key = app1.secret_key == app2.secret_key
+
+    operator_auth.enroll_operator("lab-manager", "Lab-manager-password-1!",
+                                  totp_secret="MFRGGZDFMZTWQ2LK")
+    manager_code = pyotp.TOTP("MFRGGZDFMZTWQ2LK").now()
+    manager = operator_auth.authenticate("lab-manager", "Lab-manager-password-1!", manager_code)
+    replay_refused = False
+    try:
+        operator_auth.authenticate("lab-manager", "Lab-manager-password-1!", manager_code)
+    except operator_auth.AuthenticationError:
+        replay_refused = True
+    manager_cannot_access_admin = "portal-admin" not in manager.roles
+    with store.connect() as con:
+        manager_row = con.execute(
+            "SELECT password_hash,totp_secret FROM operator_credentials WHERE operator='lab-manager'"
+        ).fetchone()
+    encrypted_credentials = (manager_row["password_hash"] != "Lab-manager-password-1!"
+                             and manager_row["totp_secret"] != b"MFRGGZDFMZTWQ2LK")
+    operator_auth.enroll_operator("pathologist-a", "Lab-pathologist-password-1!",
+                                  totp_secret="ONSWG4TFOQ======")
+    restricted_client = app2.test_client()
+    restricted_page = restricted_client.get("/admin/login", environ_base={
+        "REMOTE_ADDR": "127.0.0.1", "wsgi.url_scheme": "https"})
+    restricted_csrf = re.search(rb'name="csrf" value="([^"]+)"', restricted_page.data).group(1).decode()
+    restricted_login = restricted_client.post("/admin/login", data={
+        "csrf": restricted_csrf, "operator": "pathologist-a",
+        "password": "Lab-pathologist-password-1!", "code": pyotp.TOTP("ONSWG4TFOQ======").now(),
+    }, environ_base={"REMOTE_ADDR": "127.0.0.1", "wsgi.url_scheme": "https"})
+    restricted_admin = restricted_client.get("/admin", environ_base={
+        "REMOTE_ADDR": "127.0.0.1", "wsgi.url_scheme": "https"}).status_code
+
+    operator_auth.enroll_operator("it-officer-2", "Lab-second-password-1!",
+                                  totp_secret="KRSXG5DSNFXGOIDB")
+    second_code = pyotp.TOTP("KRSXG5DSNFXGOIDB").now()
+    for _ in range(operator_auth.MAX_FAILURES):
+        with pytest.raises(operator_auth.AuthenticationError):
+            operator_auth.authenticate("it-officer-2", "wrong password", second_code)
+    locked_out = False
+    try:
+        operator_auth.authenticate("it-officer-2", "Lab-second-password-1!", second_code)
+    except operator_auth.AuthenticationError:
+        locked_out = True
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        counter_values = list(pool.map(lambda _: store.next_counter("concurrency-test"), range(12)))
+    counter_serialized = (len(set(counter_values)) == len(counter_values)
+                          and sorted(counter_values) == list(range(min(counter_values), max(counter_values) + 1)))
+
+    csr_path = keystore.new_key_and_csr(lab.root / "tmp" / "ra-concurrency", "server", "ec-p256",
+                                        settings.PORTAL_HOST)
+    req_id = ra.submit_issue("it-officer-1", "tls-server", csr_path.read_bytes(), channel="ticket")
+    ra.approve(req_id, "lab-manager", "verified test approval reference")
+
+    def execute():
+        try:
+            return ra.execute(req_id, "it-officer-2")
+        except ra.RAError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: execute(), range(2)))
+    with store.connect() as con:
+        issued_count = con.execute("SELECT COUNT(*) FROM certificates WHERE request_id=?", (req_id,)).fetchone()[0]
+        request_status = con.execute("SELECT status FROM requests WHERE id=?", (req_id,)).fetchone()["status"]
+    one_execution = sum(result is not None for result in results) == 1 and issued_count == 1 and request_status == "done"
+
+    ok = (stable_session_key and replay_refused and manager_cannot_access_admin and encrypted_credentials
+          and restricted_login.status_code == 302 and restricted_admin == 403 and locked_out
+          and counter_serialized and one_execution)
+    evidence("TC-24", "CR9, CR13", "Operator impersonation, MFA replay, or duplicate concurrent CA execution",
+             "Check encrypted operator enrollment, unique TOTP use, lockout, stable sessions, atomic counters and "
+             "two simultaneous executions of one approved RA request",
+             "Replayed code and locked account refused; only one certificate issued for the request; session "
+             "secret stable across app starts; counter values unique and contiguous",
+             {"summary": f"stable session={stable_session_key}; replay refused={replay_refused}; "
+                         f"manager portal access={not manager_cannot_access_admin}; "
+                         f"credentials encrypted/hashed={encrypted_credentials}; non-admin denied="
+                         f"{restricted_admin}; locked out={locked_out}; "
+                         f"counter values={sorted(counter_values)}; executions={sum(r is not None for r in results)}; "
+                         f"certificates for request={issued_count}; status={request_status}"}, ok)
     assert ok

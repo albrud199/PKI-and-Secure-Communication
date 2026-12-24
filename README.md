@@ -54,14 +54,20 @@ Create the local certificates and sample data, then start the services:
 
 ```shell
 python pkictl.py bootstrap
+python pkictl.py operator-enroll --name it-officer-1
+python pkictl.py operator-enroll --name it-officer-2
 python run_lab.py
 ```
 
 Keep that terminal open while using the lab. Press `Ctrl+C` to stop the services. The services
 listen only on your own computer (`127.0.0.1`).
 
-The first command creates a local lab under `lab/`, including private keys and generated sample
-certificates. This folder is intentionally excluded from Git.
+The bootstrap command creates a local lab under `lab/`, including private keys, sample certificates,
+and stable application secrets. The enrollment commands prompt for a password and display a TOTP
+seed once; add each seed to an authenticator app. The `/admin` console requires an enrolled
+`portal-admin` account, password, and fresh authenticator code. This folder is intentionally
+excluded from Git. These local accounts are for the educational lab only; use an organization
+identity provider and managed secret storage for a real deployment.
 
 ## Open the website
 
@@ -76,7 +82,7 @@ The portal uses local test hostnames. To use it in a browser:
 
 The website's `/trust`, `/tamper-lab`, `/evidence`, and `/verify/batch` pages show the PKI,
 security demonstrations, test evidence, and report-verification tools. The `/admin` console is
-available only from the same computer running the lab.
+available only from the same computer running the lab and requires an enrolled operator account.
 
 If you do not need the browser, you can still run the tests and command-line demonstrations below.
 

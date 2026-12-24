@@ -5,6 +5,7 @@ import json
 import sys
 import threading
 from datetime import datetime, timezone
+from typing import Any
 
 from . import settings
 
@@ -15,7 +16,7 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
-def log(stream: str, event: str, **fields) -> dict:
+def log(stream: str, event: str, **fields: Any) -> dict[str, Any]:
     """Append one JSON record to logs/<stream>.jsonl and return it."""
     rec = {"ts": now_iso(), "event": event, **fields}
     lab = settings.lab()
@@ -26,7 +27,7 @@ def log(stream: str, event: str, **fields) -> dict:
     return rec
 
 
-def alert(source: str, severity: str, message: str, **fields) -> dict:
+def alert(source: str, severity: str, message: str, **fields: Any) -> dict[str, Any]:
     """Raise an operator alert: logs/alerts.jsonl + stderr.
 
     In a real deployment this would also go to e-mail/SMS of the two IT
