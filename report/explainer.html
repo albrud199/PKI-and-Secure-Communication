@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dhrubotara PKI Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap">
+<style>
+/* VOICE everyday learning: a student's guide to their own project, calm and clear
+   IDEA a metro map: the project is one line of stations from the lab's problems to the proof
+   PICTURE the whole system drawn as two metro lines, data (blue) and trust (green), attacks in red
+   COLOUR white ground, near-black ink; blue = data, green = trust/pass, red = attack/refused, amber = monitoring
+   TYPE Figtree 800 for titles, Figtree for text
+   LAYOUT title across the top, the map full width beneath; then one band per question, each led by its diagram */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#15171c,#e8ecf2);--mute:light-dark(#596170,#9ba4b3);--rule:light-dark(#e2e5eb,#272c36);--panel:light-dark(#f4f6f9,#161b23);--blue:light-dark(#0a5cff,#5a92ff);--green:light-dark(#00924f,#34c784);--red:light-dark(#e1261f,#ff615a);--amber:light-dark(#d99600,#ffc23d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.alt{background:var(--panel)}
+h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.2vw,36px)}
+h3{font-size:19px;letter-spacing:-.01em}
+p{margin:0 0 .8em;max-width:70ch}
+.lead{font-size:19px;max-width:62ch}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+code{font-size:.9em;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+nav .scroll{display:flex;gap:0;padding:8px max(5vw,16px);max-width:1340px;margin:0 auto}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;padding:10px 9px;border-radius:999px}
+nav a:hover,nav a:focus-visible{background:var(--panel);outline:none}
+.scroll{overflow-x:auto}
+figure{margin:18px 0 0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:80ch}
+.wide{overflow-x:auto}
+.wide svg{display:block;width:100%;height:auto}
+.w900 svg{min-width:880px}
+.w760 svg{min-width:700px}
+svg text{fill:var(--ink);font-family:Figtree,system-ui,sans-serif;font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+svg .s{font-size:12.5px;fill:var(--mute)}
+svg .b{font-weight:700}
+svg .r{fill:var(--red)}
+svg .g{fill:var(--green)}
+svg .on{stroke:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;font-size:14px}
+.legend span::before{content:"";display:inline-block;width:22px;height:6px;border-radius:3px;margin-right:8px;vertical-align:middle;background:var(--c)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:18px}
+.step{background:var(--bg);border:1px solid var(--rule);border-radius:12px;padding:14px 14px 12px;position:relative}
+.alt .step{background:var(--bg)}
+.step h3{margin-bottom:6px}
+.step ul{margin:0;padding-left:18px;font-size:14.5px}
+.step:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:14px;font-weight:800;color:var(--mute)}
+.marks{display:flex;height:34px;border-radius:8px;overflow:hidden;margin-top:6px;font-size:13px;font-weight:700;color:#fff}
+.marks div{display:flex;align-items:center;justify-content:center;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--rule)}
+th{font-size:13.5px;color:var(--mute);font-weight:700}
+td.id{font-weight:800;white-space:nowrap}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;margin:1px 2px 1px 0}
+.tg{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
+.tr{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.tb{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+.ta{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
+.pf{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) auto;gap:10px 8px;align-items:center}
+.pf .h{font-size:13.5px;font-weight:700;color:var(--mute)}
+.pf .p,.pf .f{padding:10px 12px;border-radius:10px;font-size:15px}
+.pf .p{background:color-mix(in srgb,var(--red) 9%,var(--bg));border-left:4px solid var(--red)}
+.pf .f{background:color-mix(in srgb,var(--green) 9%,var(--bg));border-left:4px solid var(--green)}
+.pf .a{text-align:center;font-weight:800;color:var(--mute)}
+.line{position:relative;margin-top:18px;padding-left:58px}
+.line::before{content:"";position:absolute;left:19px;top:8px;bottom:8px;width:8px;border-radius:4px;background:var(--grad)}
+.lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}
+.st{position:relative;padding:4px 0 18px}
+.st::before{content:attr(data-n);position:absolute;left:-52px;top:0;width:34px;height:34px;border-radius:50%;background:var(--bg);border:4px solid var(--ink);display:grid;place-items:center;font-weight:800;font-size:14px}
+.st h3{margin:4px 0 4px}
+.st p{margin:0;font-size:15.5px}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 40px;margin-top:22px}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.box{border:1px solid var(--rule);border-radius:12px;padding:14px;background:var(--bg)}
+.box h3{font-size:17px}
+.chip{display:block;border-radius:8px;padding:7px 10px;margin-top:8px;font-size:14.5px;background:var(--panel)}
+.alt .chip{background:var(--panel)}
+.chip b{white-space:nowrap}
+.demo{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:16px}
+.card{border:1px solid var(--rule);border-radius:12px;padding:14px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.card .n{font-weight:800;font-size:13px;color:var(--mute)}
+.card h3{font-size:17px;margin:0}
+.card p{font-size:14.5px;margin:0}
+.res{margin-top:auto;padding-top:6px}
+.bars{display:grid;gap:10px;margin-top:14px}
+.bar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 8.5em;gap:10px;align-items:center;font-size:14.5px}
+.bar .t{height:22px;background:var(--panel);border-radius:4px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--c)}
+.bar .v{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.tests{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}
+.tests div{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:14px}
+.tests b{display:block;font-size:15px}
+dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 28px;margin:14px 0 0}
+dl div{padding:9px 0;border-bottom:1px solid var(--rule)}
+dt{font-weight:800}
+dd{margin:0;font-size:15px;color:var(--mute)}
+pre{background:#11151c;color:#e6edf6;border-radius:12px;padding:16px;font-size:14px;line-height:1.55;overflow-x:auto;margin:0}
+.copy{font:inherit;font-weight:700;font-size:14px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;margin-bottom:10px}
+.copy:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.note{font-size:13.5px;color:var(--mute);margin-top:22px}
+@media(max-width:900px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.step::after{display:none}.grid2,.cols2,.cols3,.lines{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.flow{grid-template-columns:minmax(0,1fr)}.pf{grid-template-columns:minmax(0,1fr)}.pf .a,.pf .h{display:none}.pf .t{margin-bottom:12px}.bar{grid-template-columns:minmax(0,1fr) 7.5em}.bar .l{grid-column:1/-1}table{font-size:13.5px}th,td{padding:7px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:2px 0}}
+@media(prefers-reduced-motion:no-preference){.token{animation:ride 9s linear infinite}@keyframes ride{from{offset-distance:0%}to{offset-distance:100%}}}
+</style>
+</head>
+<body>
+<!-- shared arrowheads -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ink)"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--green)"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--red)"/></marker>
+<marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--blue)"/></marker>
+</defs></svg>
+
+<header class="band" style="padding-bottom:12px">
+<div class="in">
+<h1>The Dhrubotara PKI project, explained</h1>
+<p class="lead">A diagnostic lab sends patient data and medical reports over the internet. We built a small <b>certificate authority</b> for it, so every server, branch PC and pathologist gets a digital ID. With those IDs, nobody can read the traffic, pretend to be the lab or quietly edit a report. Then we proved each protection with a test.</p>
+<figure>
+<div class="wide w900">
+<svg viewBox="0 0 1110 420" role="img" aria-label="The whole system as two metro lines: the blue data line runs from branch PC to doctor; the green trust line runs from the offline root CA through the issuing CA, which drops a certificate to the branch PC, upload API, pathologist and portal. Red callouts mark the four incidents.">
+<!-- trust line -->
+<line x1="63" y1="110" x2="150" y2="110" stroke="var(--green)" stroke-width="5" stroke-dasharray="8 6"/>
+<line x1="150" y1="110" x2="1050" y2="110" stroke="var(--green)" stroke-width="8" stroke-linecap="round"/>
+<circle cx="50" cy="110" r="13" fill="var(--bg)" stroke="var(--mute)" stroke-width="4" stroke-dasharray="5 4"/>
+<g fill="var(--bg)" stroke="var(--ink)" stroke-width="4"><circle cx="540" cy="110" r="13"/><circle cx="930" cy="110" r="13"/><circle cx="1050" cy="110" r="13"/></g>
+<text x="50" y="72" text-anchor="middle" class="b">Root CA</text><text x="50" y="89" text-anchor="middle" class="s">offline</text>
+<text x="100" y="137" text-anchor="middle" class="s">signs once</text>
+<text x="540" y="72" text-anchor="middle" class="b">Issuing CA + RA</text><text x="540" y="89" text-anchor="middle" class="s">issues every certificate</text>
+<text x="930" y="72" text-anchor="middle" class="b">Repository</text><text x="930" y="89" text-anchor="middle" class="s">OCSP · CRL · TSA</text>
+<text x="1050" y="72" text-anchor="middle" class="b">Transparency log</text><text x="1050" y="89" text-anchor="middle" class="s">EX4 monitor</text>
+<!-- certificate drops -->
+<g stroke="var(--green)" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#ag)">
+<line x1="150" y1="118" x2="150" y2="284"/><line x1="410" y1="118" x2="410" y2="284"/><line x1="670" y1="118" x2="670" y2="284"/><line x1="800" y1="118" x2="800" y2="284"/></g>
+<g class="g" font-size="12.5"><text x="158" y="182" class="g s" style="fill:var(--green)">client certificate</text><text x="402" y="182" text-anchor="end" class="s" style="fill:var(--green)">server cert</text><text x="678" y="160" class="s" style="fill:var(--green)">signing</text><text x="678" y="176" class="s" style="fill:var(--green)">certificate</text><text x="808" y="182" class="s" style="fill:var(--green)">server cert</text></g>
+<!-- data line -->
+<path id="dataLine" d="M150 300H1050" stroke="var(--blue)" stroke-width="8" stroke-linecap="round"/>
+<g fill="var(--bg)" stroke="var(--ink)" stroke-width="4">
+<circle cx="150" cy="300" r="13"/><circle cx="280" cy="300" r="13"/><circle cx="410" cy="300" r="13"/><circle cx="540" cy="300" r="13"/><circle cx="670" cy="300" r="13"/><circle cx="800" cy="300" r="13"/><circle cx="930" cy="300" r="13"/><circle cx="1050" cy="300" r="13"/></g>
+<circle class="token" r="7" fill="var(--blue)" style="offset-path:path('M150 300H1050')" cx="0" cy="0"/>
+<g text-anchor="middle">
+<text x="150" y="338" class="b">Branch PC</text><text x="150" y="356" class="s">sample data</text>
+<text x="280" y="338" class="b">Internet</text><text x="280" y="356" class="s">untrusted</text>
+<text x="410" y="338" class="b">Upload API</text><text x="410" y="356" class="s">mutual TLS</text>
+<text x="540" y="338" class="b">LIS</text><text x="540" y="356" class="s">lab system</text>
+<text x="670" y="338" class="b">Pathologist</text><text x="670" y="356" class="s">signs the report</text>
+<text x="800" y="338" class="b">Portal</text><text x="800" y="356" class="s">TLS 1.3, HSTS</text>
+<text x="930" y="338" class="b">Patient</text><text x="930" y="356" class="s">phone + OTP</text>
+<text x="1050" y="338" class="b">Doctor / employer</text><text x="1050" y="356" class="s">verifies the PDF</text></g>
+<!-- incidents -->
+<g stroke="var(--red)" stroke-width="2.5" marker-end="url(#ar)"><line x1="280" y1="243" x2="280" y2="285"/><line x1="540" y1="155" x2="540" y2="127"/><line x1="855" y1="243" x2="812" y2="288"/><line x1="990" y1="243" x2="990" y2="294"/></g>
+<g text-anchor="middle" class="b"><text x="280" y="216" class="r">eavesdrop,</text><text x="280" y="233" class="r">fake portal</text>
+<text x="540" y="175" class="r">cloned-voice call</text><text x="540" y="192" class="r">asks for key files</text>
+<text x="868" y="216" class="r">expired cert</text><text x="868" y="233" class="r">outage 2025</text>
+<text x="990" y="216" class="r">forged PDF</text><text x="990" y="233" class="r">2026</text></g>
+</svg>
+</div>
+<div class="legend"><span style="--c:var(--blue)">the data journey: sample in, signed report out</span><span style="--c:var(--green)">trust: certificates from our own CA</span><span style="--c:var(--red)">incidents and attacks the design must stop</span></div>
+<figcaption>The whole project on one map. Every green drop is a certificate our CA gives to a component. Every red note is a real incident from the scenario that the certificates now block.</figcaption>
+</figure>
+</div>
+</header>
+
+<nav aria-label="Sections"><div class="scroll">
+<a href="#assignment">The assignment</a><a href="#requirements">Requirements</a><a href="#problems">Problems → fixes</a><a href="#basics">PKI in 2 minutes</a><a href="#built">What we built</a><a href="#journey">First to last</a><a href="#flows">Key flowcharts</a><a href="#demo">The demo</a><a href="#proof">Proof</a><a href="#words">Glossary</a><a href="#run">Run it</a>
+</div></nav>
+
+<section class="band alt" id="assignment"><div class="in">
+<h2>The assignment in one picture</h2>
+<p>CSE487 Track 2 gives every group the same fictional lab, <b>Dhrubotara Diagnostics</b>, with real-looking problems. The group designs the security, builds a working copy on a laptop, proves it works, and argues why it is legal and ethical.</p>
+<div class="flow">
+<div class="step"><h3>1 · The story</h3><ul><li>Head office + 3 branches in Dhaka, 140 staff, 1,200 samples a day</li><li>6 weaknesses, 3 past incidents</li><li>Small budget, 2 IT officers, no PKI experience</li></ul></div>
+<div class="step"><h3>2 · Build</h3><ul><li>Two-level CA</li><li>TLS for the portal, mutual TLS for branches</li><li>Revocation + expiry alerts</li><li>Signed PDF reports</li><li>Safe keys, AI-scam defence</li></ul></div>
+<div class="step"><h3>3 · Analyse</h3><ul><li>Assets, stakeholders, threats</li><li>Standards and their gaps</li><li>Trade-off decisions</li><li>Bangladeshi law, ethics dilemma</li><li>Future changes</li></ul></div>
+<div class="step"><h3>4 · Prove</h3><ul><li>At least 13 tests (we have 27)</li><li>2 extensions, because we are 4 people: <b>EX4</b> issuance log, <b>EX6</b> revocation timing</li></ul></div>
+<div class="step"><h3>5 · Deliver</h3><ul><li>Report (16 sections)</li><li>Recorded demo, 5–8 min, 11 steps</li><li>Presentation</li><li>Individual viva</li></ul></div>
+</div>
+<h3 style="margin-top:22px">Where the 25 marks come from</h3>
+<div class="marks" role="img" aria-label="Report 5, presentation 5, demonstration 5, viva 10 marks">
+<div style="width:20%;background:var(--blue)">Report 5</div><div style="width:20%;background:#3b7bff">Presentation 5</div><div style="width:20%;background:var(--green)">Demo 5</div><div style="width:40%;background:#14171c">Viva 10, asked to each of you</div></div>
+<p class="small mute" style="margin-top:8px">The viva is worth the most, so every member must be able to explain each part. Key dates from the spec: report, recorded demo and Forms B and C in week 12; presentation and viva in week 13.</p>
+</div></section>
+
+<section class="band" id="requirements"><div class="in">
+<h2>The 13 core requirements in plain words</h2>
+<p>The spec calls them CR1–CR13. Green ones are things we <b>built and tested</b>; blue ones are things we <b>wrote and analysed</b> in the report.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>ID</th><th>What it really asks</th><th>What we did</th><th>Proof</th></tr></thead>
+<tbody>
+<tr><td class="id">CR1</td><td>Draw the system: parts, data flows, trust boundaries, where every key lives</td><td>Architecture diagram + asset list of 20 items (keys, certificates, logs, reports)</td><td><span class="tag tb">report §2</span></td></tr>
+<tr><td class="id">CR2</td><td>Who cares about this, what each wants, where they clash (8+ groups)</td><td>9 stakeholder groups, 4 named conflicts and how each is settled</td><td><span class="tag tb">report §3</span></td></tr>
+<tr><td class="id">CR3</td><td>What can go wrong, how likely, how bad</td><td>STRIDE per boundary, 2 attack trees, 16 risks scored and mapped to MITRE ATT&amp;CK</td><td><span class="tag tb">report §4</span></td></tr>
+<tr><td class="id">CR4</td><td>Build a two-level CA and write its rulebook (certificate policy)</td><td>Offline root + online issuing CA; the policy is code that checks every request</td><td><span class="tag tg">TC-01 05 06 22</span></td></tr>
+<tr><td class="id">CR5</td><td>Make the portal and upload API use modern TLS only</td><td>Portal TLS 1.3 only, HSTS, HTTP→HTTPS; weak versions refused</td><td><span class="tag tg">TC-01–04 11 12 19</span></td></tr>
+<tr><td class="id">CR6</td><td>Each branch PC proves who it is (mutual TLS), no shared passwords</td><td>One certificate per PC; bad certificates refused and logged</td><td><span class="tag tg">TC-07 08a–e</span></td></tr>
+<tr><td class="id">CR7</td><td>Cancel certificates quickly; never be surprised by expiry</td><td>CRL + OCSP; revoked cert refused in 30.6 s; 30/14/7-day alerts</td><td><span class="tag tg">TC-09 10 17</span></td></tr>
+<tr><td class="id">CR8</td><td>Sign reports so any edit is detected, easy for doctors to check</td><td>Pathologist digital signature + timestamp; web, QR and command-line verification</td><td><span class="tag tg">TC-13 14 15</span></td></tr>
+<tr><td class="id">CR9</td><td>Look after private keys: make, store, back up, replace</td><td>Keys made where they are used, always encrypted, no way to export</td><td><span class="tag tg">TC-21 22</span></td></tr>
+<tr><td class="id">CR10</td><td>Compare with 5+ standards; find 3+ gaps</td><td>7 standards (RFC 5280, 6960, 8446, NIST, CA/B, PAdES, CT), gaps resolved</td><td><span class="tag tb">report §7</span></td></tr>
+<tr><td class="id">CR11</td><td>Record 3+ hard trade-offs and why you chose</td><td>7 decisions D-01…D-07 (legacy TLS, outage rule, lifetimes …)</td><td><span class="tag tb">report §8</span></td></tr>
+<tr><td class="id">CR12</td><td>Test it: 13+ tests covering every built requirement</td><td>27 automated tests, each saving evidence with a SHA-256 hash</td><td><span class="tag tg">27 / 27 pass</span></td></tr>
+<tr><td class="id">CR13</td><td>Handle one AI-powered threat: analyse, block, test</td><td>Cloned-voice requests refused by process: tickets only, call-back, two approvers</td><td><span class="tag tg">TC-16</span></td></tr>
+<tr><td class="id">EX4</td><td>Extension: a public diary of every certificate issued</td><td>Hash-chained log + monitor that alerts on odd certificates or log edits</td><td><span class="tag tg">TC-18</span></td></tr>
+<tr><td class="id">EX6</td><td>Extension: how revocation checks behave on bad branch links</td><td>Timed 3 network conditions; compared client OCSP with stapling</td><td><span class="tag tg">TC-17 + chart</span></td></tr>
+</tbody></table></div>
+<p class="small mute" style="margin-top:10px">The report also needs a legal analysis (Bangladeshi law + GDPR/HIPAA), an ethics dilemma, an adaptation plan for future threats, a reflection log and a resources register.</p>
+</div></section>
+
+<section class="band alt" id="problems"><div class="in">
+<h2>Each problem in the story has a fix and a test</h2>
+<p>Use this table to answer "why did you build that?" in the viva. The left column comes from the spec, the middle is our design, and the right is the test that proves it.</p>
+<div class="pf" style="margin-top:16px">
+<div class="h">The problem (spec §2.3)</div><div class="h"></div><div class="h">Our fix</div><div class="h">Test</div>
+</div>
+<div class="pf" id="pf"></div>
+</div></section>
+
+<section class="band" id="basics"><div class="in">
+<h2>PKI in two minutes: a chain of signatures</h2>
+<figure style="margin:0">
+<div class="wide w760" style="max-width:900px">
+<svg viewBox="0 0 820 340" role="img" aria-label="Chain of trust: the root signs the issuing CA, the issuing CA signs the portal certificate; the browser walks the signatures upward and trusts the result because the root is in its trust store.">
+<g stroke="var(--ink)" stroke-width="2" fill="var(--bg)"><rect x="30" y="16" width="300" height="72" rx="10"/><rect x="30" y="134" width="300" height="72" rx="10"/><rect x="30" y="252" width="300" height="72" rx="10" stroke="var(--blue)"/></g>
+<text x="50" y="46" class="b">Dhrubotara Root CA R1</text><text x="50" y="68" class="s">signed by itself · kept offline</text>
+<text x="50" y="164" class="b">Dhrubotara Issuing CA I1</text><text x="50" y="186" class="s">signed by the root · only *.dhrubotara.test</text>
+<text x="50" y="282" class="b">portal.dhrubotara.test</text><text x="50" y="304" class="s">signed by the issuing CA · 90 days</text>
+<g stroke="var(--ink)" stroke-width="2.5" marker-end="url(#ak)"><line x1="110" y1="88" x2="110" y2="131"/><line x1="110" y1="206" x2="110" y2="249"/></g>
+<text x="122" y="116">signs</text><text x="122" y="234">signs</text>
+<polyline points="332,270 372,270 372,52 336,52" fill="none" stroke="var(--green)" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#ag)"/>
+<text x="384" y="150" class="b" style="fill:var(--green)">2. browser checks</text><text x="384" y="168" class="b" style="fill:var(--green)">each signature</text><text x="384" y="186" class="b" style="fill:var(--green)">going up</text>
+<rect x="540" y="196" width="260" height="124" rx="12" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+<text x="560" y="224" class="b">Firefox, lab profile</text>
+<rect x="556" y="236" width="228" height="34" rx="8" fill="var(--panel)" stroke="var(--green)" stroke-width="2"/>
+<text x="570" y="258">trust store: Root CA R1</text>
+<text x="560" y="300" class="b" style="fill:var(--green)">3. padlock, no warning</text>
+<line x1="330" y1="306" x2="538" y2="306" stroke="var(--blue)" stroke-width="2.5" marker-end="url(#ab)"/>
+<text x="400" y="330" class="s">1. server sends its chain</text>
+</svg>
+</div>
+<figcaption>The portal shows its certificate. The browser checks each signature up the chain until it reaches a root it already trusts.</figcaption>
+</figure>
+<div class="cols2">
+<div>
+<h3>Think of a passport office</h3>
+<p>A <b>certificate</b> is like a passport. It ties a name (<code>portal.dhrubotara.test</code>) to a <b>public key</b>, and it is stamped (signed) by an office everyone trusts. The matching <b>private key</b> stays secret with its owner, and proves "this passport is mine".</p>
+<p><b>Why two offices?</b> The root is the government; it stamps only the issuing CA and then is switched off. The issuing CA does the daily work. If the issuing CA's key is ever stolen, the root cancels it and creates a new one, and no browser has to change anything.</p>
+</div>
+<div>
+<p><b>Limits on the issuing CA.</b> <i>pathLen 0</i> means it cannot create more CAs. <i>Name constraints</i> mean it can only issue names ending in <code>dhrubotara.test</code>. A thief with its key still cannot fake another domain (TC-06, TC-22).</p>
+<p><b>Different certificate types.</b> Each certificate says what it may be used for (EKU). A branch PC's certificate works only as a <i>client</i>, so a stolen one cannot pose as the portal (TC-04).</p>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="built"><div class="in">
+<h2>What we actually built: the whole lab on one laptop</h2>
+<p>The spec expects at least three virtual machines. We had no VMs, so each "machine" is a folder in <code>lab/</code> and each server is a Python process on <code>127.0.0.1</code>. Names use the reserved <code>.test</code> domain through the hosts file, so nothing touches the real internet.</p>
+<div class="cols3">
+<div class="box"><h3>Pretend machines (folders)</h3>
+<span class="chip"><b>root-ca/</b> offline root: encrypted key, usage log</span>
+<span class="chip"><b>issuing-ca/</b> CA key, <code>ca.db</code>, transparency log, OCSP + TSA keys, RA register</span>
+<span class="chip"><b>hosts/head-office/</b> portal and upload keys, reports, uploads database</span>
+<span class="chip"><b>hosts/branch-01…04/</b> each PC's key, certificate, outbox</span>
+<span class="chip"><b>hosts/pathologists/</b> one signing key each</span>
+<span class="chip"><b>logs/</b> JSON-line logs and alerts</span></div>
+<div class="box"><h3>Running services (<code>run_lab.py</code>)</h3>
+<span class="chip"><b>:8888</b> Repository: OCSP answers, CRLs, certificates, timestamps</span>
+<span class="chip"><b>:8443</b> Patient portal (website), TLS 1.3 only</span>
+<span class="chip"><b>:8080</b> sends plain HTTP straight to HTTPS</span>
+<span class="chip"><b>:9443</b> Branch upload API, mutual TLS</span>
+<span class="chip"><b>scheduler</b> new CRL every 6 h, expiry check, transparency monitor</span></div>
+<div class="box"><h3>Clients and tools</h3>
+<span class="chip"><b>Firefox lab profile</b> plays the patient / doctor device</span>
+<span class="chip"><b>branch_client.py</b> plays a branch PC (normal or legacy TLS 1.2)</span>
+<span class="chip"><b>pkictl.py</b> the IT officer's command tool: issue, approve, revoke, renew</span>
+<span class="chip"><b>pytest</b> runs all 27 tests in a fresh throw-away lab</span>
+<span class="chip"><b>tools/</b> demo script, TLS scanner, report verifier, EX6 timer</span></div>
+</div>
+<h3 style="margin-top:24px">What the website shows</h3>
+<div class="cols3">
+<div class="box"><h3>For patients and doctors</h3><p class="small">Home, services, branches, booking and contact. Login with phone + one-time code, a dashboard of your reports, 7-day share links. <b>/verify</b> checks one PDF and <b>/verify/batch</b> checks many. Scanning the QR code on a report opens its check.</p></div>
+<div class="box"><h3>For showing security</h3><p class="small"><b>PKI &amp; SOC</b> (<code>/trust</code>): live certificate inventory, expiry, alerts, policy, repository and transparency log. <b>Tamper lab</b>: forge a report three ways and watch verification catch it. <b>Evidence</b>: every test result.</p></div>
+<div class="box"><h3>For IT, on this PC only</h3><p class="small"><b>/admin</b> IT console: certificates, alerts, RA queue, connection log, monitor, bookings. <b>/admin/studio</b>: act as a pathologist and sign a new report end to end. It is blocked from other machines (TC-23).</p></div>
+</div>
+</div></section>
+
+<section class="band" id="journey"><div class="in">
+<h2>The system from first to last</h2>
+<p>This is the order things happen, from creating the root key to proving it all works. The line colour follows the map at the top: green for trust setup, blue for daily data, amber for monitoring, then green again for proof.</p>
+<div class="lines"><div class="line" id="lineA" style="--grad:linear-gradient(var(--green) 0 66%,var(--blue) 66%)"></div><div class="line" id="lineB" style="--grad:linear-gradient(var(--blue) 0 58%,var(--amber) 58% 80%,var(--green) 80%)"></div></div>
+</div></section>
+
+<section class="band alt" id="flows"><div class="in">
+<h2>The four decisions the system makes</h2>
+<p>Most of the security comes down to four yes/no checks. Each flowchart shows where something is refused (red) and where it passes (green).</p>
+
+<h3 style="margin-top:22px">A. Can this certificate be issued? (RA process, stops the cloned-voice call)</h3>
+<figure style="margin-top:6px"><div class="wide w760" style="max-width:720px">
+<svg viewBox="0 0 780 640" role="img" aria-label="RA flowchart: a request must be a ticket, approved by someone other than the requester, confirmed by a call-back, have two approvals if it is a signing certificate, and pass the policy check; otherwise it is refused. Key release is always refused.">
+<rect x="110" y="20" width="300" height="44" rx="22" style="fill:var(--ink)"/><text x="260" y="47" text-anchor="middle" class="b on" style="fill:var(--bg)">A request arrives</text>
+<rect x="520" y="16" width="240" height="52" rx="8" fill="color-mix(in srgb,var(--red) 10%,var(--bg))" stroke="var(--red)" stroke-width="2"/><text x="640" y="38" text-anchor="middle" class="b r">Asks for a private key?</text><text x="640" y="56" text-anchor="middle" class="s">always refused: no export path</text>
+<line x1="410" y1="42" x2="518" y2="42" stroke="var(--red)" stroke-width="2" marker-end="url(#ar)"/>
+<g fill="var(--panel)" stroke="var(--ink)" stroke-width="2">
+<polygon points="260,100 375,135 260,170 145,135"/><polygon points="260,200 375,235 260,270 145,235"/><polygon points="260,300 375,335 260,370 145,335"/><polygon points="260,400 375,435 260,470 145,435"/></g>
+<text x="260" y="140" text-anchor="middle">Came as a ticket?</text>
+<text x="260" y="231" text-anchor="middle">Approver is not</text><text x="260" y="248" text-anchor="middle">the requester?</text>
+<text x="260" y="331" text-anchor="middle">Called back on the</text><text x="260" y="348" text-anchor="middle">registered number?</text>
+<text x="260" y="431" text-anchor="middle">Signing cert: two</text><text x="260" y="448" text-anchor="middle">approvers?</text>
+<rect x="130" y="498" width="260" height="46" rx="8" fill="var(--panel)" stroke="var(--ink)" stroke-width="2"/><text x="260" y="518" text-anchor="middle">Policy check: name, key</text><text x="260" y="535" text-anchor="middle">type, usage, lifetime</text>
+<rect x="100" y="574" width="320" height="52" rx="8" fill="color-mix(in srgb,var(--green) 12%,var(--bg))" stroke="var(--green)" stroke-width="2"/><text x="260" y="596" text-anchor="middle" class="b g">Issued by a different operator,</text><text x="260" y="614" text-anchor="middle" class="b g">written to the transparency log</text>
+<g stroke="var(--ink)" stroke-width="2" marker-end="url(#ak)"><line x1="260" y1="64" x2="260" y2="98"/><line x1="260" y1="170" x2="260" y2="198"/><line x1="260" y1="270" x2="260" y2="298"/><line x1="260" y1="370" x2="260" y2="398"/><line x1="260" y1="470" x2="260" y2="496"/><line x1="260" y1="544" x2="260" y2="572"/></g>
+<g class="s"><text x="270" y="190">yes</text><text x="270" y="290">yes</text><text x="270" y="390">yes</text><text x="270" y="490">yes, or not signing</text><text x="270" y="564">passes</text></g>
+<g fill="color-mix(in srgb,var(--red) 10%,var(--bg))" stroke="var(--red)" stroke-width="2"><rect x="520" y="110" width="240" height="50" rx="8"/><rect x="520" y="210" width="240" height="50" rx="8"/><rect x="520" y="310" width="240" height="50" rx="8"/><rect x="520" y="410" width="240" height="50" rx="8"/><rect x="520" y="496" width="240" height="50" rx="8"/></g>
+<g text-anchor="middle"><text x="640" y="132" class="b r">Refused + HIGH alert</text><text x="640" y="150" class="s">phone, e-mail, chat or video</text>
+<text x="640" y="232" class="b r">Refused + alert</text><text x="640" y="250" class="s">self-approval</text>
+<text x="640" y="332" class="b r">Refused</text><text x="640" y="350" class="s">no out-of-band check</text>
+<text x="640" y="432" class="b r">Refused</text><text x="640" y="450" class="s">needs lab manager + MD</text>
+<text x="640" y="518" class="b r">Refused</text><text x="640" y="536" class="s">outside the policy</text></g>
+<g stroke="var(--red)" stroke-width="2" marker-end="url(#ar)"><line x1="375" y1="135" x2="518" y2="135"/><line x1="375" y1="235" x2="518" y2="235"/><line x1="375" y1="335" x2="518" y2="335"/><line x1="375" y1="435" x2="518" y2="435"/><line x1="390" y1="521" x2="518" y2="521"/></g>
+<g class="s"><text x="440" y="127">no</text><text x="440" y="227">no</text><text x="440" y="327">no</text><text x="440" y="427">no</text><text x="440" y="513">fails</text></g>
+</svg></div>
+<figcaption>TC-16 runs this as a role-play: an "urgent" phone revocation, a key-release request, a self-approval and an approval without a call-back. All four are refused, two alerts are raised and the targeted certificate stays valid.</figcaption></figure>
+
+<h3 style="margin-top:28px">B. Should this branch upload be accepted? (mutual TLS + revocation)</h3>
+<figure style="margin-top:6px"><div class="wide w900">
+<svg viewBox="0 0 1000 400" role="img" aria-label="Upload flowchart: the client certificate must chain to our root, be a client certificate and not expired, have OCSP status good, and belong to a registered branch. If the OCSP responder is unreachable, a signed cached answer up to 4 hours old or a fresh CRL is used; otherwise the upload is refused with 503 and kept in the outbox.">
+<rect x="10" y="108" width="112" height="44" rx="22" style="fill:var(--ink)"/><text x="66" y="135" text-anchor="middle" class="b on" style="fill:var(--bg)">Branch PC</text>
+<g fill="var(--panel)" stroke="var(--ink)" stroke-width="2">
+<polygon points="230,92 305,130 230,168 155,130"/><polygon points="410,92 485,130 410,168 335,130"/><polygon points="590,92 665,130 590,168 515,130"/><polygon points="770,92 845,130 770,168 695,130"/>
+<polygon points="590,222 665,260 590,298 515,260"/><polygon points="770,222 845,260 770,298 695,260"/></g>
+<g text-anchor="middle" font-size="13"><text x="230" y="126">Chains to</text><text x="230" y="143">our root?</text>
+<text x="410" y="126">Client cert,</text><text x="410" y="143">not expired?</text>
+<text x="590" y="135">OCSP says?</text>
+<text x="770" y="126">Branch in</text><text x="770" y="143">registry?</text>
+<text x="590" y="256">Cached signed</text><text x="590" y="273">answer ≤ 4 h?</text>
+<text x="770" y="256">CRL</text><text x="770" y="273">fresh?</text></g>
+<rect x="870" y="100" width="120" height="60" rx="8" fill="color-mix(in srgb,var(--green) 12%,var(--bg))" stroke="var(--green)" stroke-width="2"/><text x="930" y="126" text-anchor="middle" class="b g">Stored</text><text x="930" y="145" text-anchor="middle" class="s">HTTP 201</text>
+<g fill="color-mix(in srgb,var(--red) 10%,var(--bg))" stroke="var(--red)" stroke-width="2"><rect x="150" y="234" width="320" height="50" rx="8"/><rect x="700" y="8" width="140" height="40" rx="8"/><rect x="680" y="334" width="180" height="56" rx="8"/></g>
+<text x="310" y="255" text-anchor="middle" class="b r">Connection refused</text><text x="310" y="274" text-anchor="middle" class="s">reason logged, plain message to staff</text>
+<text x="770" y="33" text-anchor="middle" class="b r">HTTP 403, logged</text>
+<text x="770" y="357" text-anchor="middle" class="b r">HTTP 503, fail closed</text><text x="770" y="377" text-anchor="middle" class="s">kept in outbox, re-sent later</text>
+<g stroke="var(--ink)" stroke-width="2" marker-end="url(#ak)"><line x1="122" y1="130" x2="153" y2="130"/><line x1="305" y1="130" x2="333" y2="130"/><line x1="485" y1="130" x2="513" y2="130"/><line x1="665" y1="130" x2="693" y2="130"/><line x1="845" y1="130" x2="868" y2="130"/><line x1="590" y1="168" x2="590" y2="220"/><line x1="665" y1="260" x2="693" y2="260"/><line x1="628" y1="241" x2="730" y2="152" stroke="var(--green)" marker-end="url(#ag)"/><line x1="770" y1="222" x2="770" y2="170" stroke="var(--green)" marker-end="url(#ag)"/></g>
+<g stroke="var(--red)" stroke-width="2" marker-end="url(#ar)"><line x1="230" y1="168" x2="230" y2="232"/><line x1="410" y1="168" x2="410" y2="232"/><line x1="553" y1="149" x2="472" y2="236"/><line x1="770" y1="92" x2="770" y2="50"/><line x1="770" y1="298" x2="770" y2="332"/></g>
+<g class="s"><text x="319" y="122">yes</text><text x="499" y="122">yes</text><text x="667" y="122">good</text><text x="849" y="122">yes</text>
+<text x="238" y="200">no</text><text x="418" y="200">no</text><text x="500" y="182" text-anchor="end">revoked</text><text x="582" y="200" text-anchor="end">no answer</text>
+<text x="668" y="252">no</text><text x="694" y="210">good</text><text x="778" y="200">good</text><text x="778" y="72">no</text><text x="778" y="320">no</text></g>
+</svg></div>
+<figcaption>Decision D-02 is the bottom-right corner. If the responder is down, a recent signed answer is still trusted for up to 4 hours so emergency uploads keep working. After that the upload waits in the branch outbox instead of being lost.</figcaption></figure>
+
+<h3 style="margin-top:28px">C. Is this report genuine? (signing and checking)</h3>
+<figure style="margin-top:6px"><div class="wide w900">
+<svg viewBox="0 0 1000 300" role="img" aria-label="Report flow: the LIS makes the PDF with a QR code, the pathologist signs, a timestamp is added, the hash is registered, the patient downloads it. A doctor scans or uploads it; if it is untouched, chains to our root and is not revoked it shows GENUINE, otherwise MODIFIED, REVOKED, UNTRUSTED or NOT SIGNED.">
+<g fill="var(--bg)" stroke="var(--blue)" stroke-width="2"><rect x="10" y="20" width="180" height="66" rx="8"/><rect x="210" y="20" width="180" height="66" rx="8"/><rect x="410" y="20" width="180" height="66" rx="8"/><rect x="610" y="20" width="180" height="66" rx="8"/><rect x="810" y="20" width="180" height="66" rx="8"/></g>
+<g text-anchor="middle"><text x="100" y="48" class="b">LIS makes the PDF</text><text x="100" y="68" class="s">with a QR code</text>
+<text x="300" y="48" class="b">Pathologist signs</text><text x="300" y="68" class="s">own key, PAdES</text>
+<text x="500" y="48" class="b">Timestamp added</text><text x="500" y="68" class="s">proves when it was signed</text>
+<text x="700" y="48" class="b">Hash registered</text><text x="700" y="68" class="s">SHA-256 of this exact file</text>
+<text x="900" y="48" class="b">Patient downloads</text><text x="900" y="68" class="s">or shares a 7-day link</text></g>
+<g stroke="var(--blue)" stroke-width="2.5" marker-end="url(#ab)"><line x1="190" y1="53" x2="208" y2="53"/><line x1="390" y1="53" x2="408" y2="53"/><line x1="590" y1="53" x2="608" y2="53"/><line x1="790" y1="53" x2="808" y2="53"/><line x1="900" y1="86" x2="900" y2="186"/></g>
+<rect x="810" y="190" width="180" height="62" rx="8" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><text x="900" y="216" text-anchor="middle" class="b">Doctor / employer</text><text x="900" y="236" text-anchor="middle" class="s">scans QR or uploads PDF</text>
+<polygon points="620,168 740,221 620,274 500,221" fill="var(--panel)" stroke="var(--ink)" stroke-width="2"/>
+<g text-anchor="middle" font-size="13"><text x="620" y="208">Untouched,</text><text x="620" y="225">chains to our root,</text><text x="620" y="242">not revoked?</text></g>
+<rect x="300" y="160" width="140" height="40" rx="20" style="fill:var(--green)"/><text x="370" y="186" text-anchor="middle" class="b on" style="fill:#fff">GENUINE</text>
+<text x="370" y="222" text-anchor="middle" class="s">+ matches register</text>
+<rect x="230" y="240" width="240" height="50" rx="8" fill="color-mix(in srgb,var(--red) 10%,var(--bg))" stroke="var(--red)" stroke-width="2"/><text x="350" y="261" text-anchor="middle" class="b r">MODIFIED · REVOKED</text><text x="350" y="280" text-anchor="middle" class="b r">UNTRUSTED · NOT SIGNED</text>
+<line x1="810" y1="221" x2="742" y2="221" stroke="var(--ink)" stroke-width="2" marker-end="url(#ak)"/>
+<line x1="525" y1="210" x2="442" y2="184" stroke="var(--green)" stroke-width="2" marker-end="url(#ag)"/><line x1="525" y1="232" x2="472" y2="256" stroke="var(--red)" stroke-width="2" marker-end="url(#ar)"/>
+<text x="488" y="186" class="s">yes</text><text x="500" y="262" class="s">no</text>
+<g text-anchor="middle" class="s"><text x="110" y="200">Same verdict on the web</text><text x="110" y="218">page, the QR link, the</text><text x="110" y="236">command line and any PDF</text><text x="110" y="254">reader that trusts the root</text></g>
+</svg></div>
+<figcaption>The timestamp matters when a key is revoked later. Reports signed before the compromise can still be shown as valid (the Eid dilemma in the ethics section). The register check stops someone from reusing a genuine signature on a different file.</figcaption></figure>
+
+<h3 style="margin-top:28px">D. How fast does a cancelled certificate stop working? (TC-09)</h3>
+<figure style="margin-top:6px"><div class="wide w760" style="max-width:960px">
+<svg viewBox="0 0 900 175" role="img" aria-label="Timeline: at 0 seconds the certificate is revoked and the CRL published; a cached OCSP answer can last up to 30 seconds; at 30.6 seconds uploads were refused; the promise is 60 seconds.">
+<rect x="60" y="100" width="390" height="22" rx="4" fill="color-mix(in srgb,var(--amber) 30%,transparent)"/>
+<line x1="60" y1="111" x2="840" y2="111" stroke="var(--ink)" stroke-width="2"/>
+<g stroke="var(--ink)" stroke-width="1.5"><line x1="60" y1="111" x2="60" y2="129"/><line x1="190" y1="111" x2="190" y2="129"/><line x1="320" y1="111" x2="320" y2="129"/><line x1="450" y1="111" x2="450" y2="129"/><line x1="580" y1="111" x2="580" y2="129"/><line x1="710" y1="111" x2="710" y2="129"/><line x1="840" y1="111" x2="840" y2="129"/></g>
+<g text-anchor="middle" class="s"><text x="60" y="146">0 s</text><text x="190" y="146">10 s</text><text x="320" y="146">20 s</text><text x="450" y="146">30 s</text><text x="580" y="146">40 s</text><text x="710" y="146">50 s</text><text x="840" y="146">60 s</text></g>
+<text x="255" y="168" text-anchor="middle" class="s" style="fill:var(--amber)">an old "good" OCSP answer may still be cached here</text>
+<circle cx="60" cy="111" r="8" style="fill:var(--ink)"/><circle cx="458" cy="111" r="8" style="fill:var(--red)"/><circle cx="840" cy="111" r="8" fill="var(--bg)" stroke="var(--green)" stroke-width="3"/>
+<g stroke="var(--mute)" stroke-width="1.5"><line x1="60" y1="78" x2="60" y2="101"/><line x1="458" y1="60" x2="458" y2="101"/><line x1="840" y1="78" x2="840" y2="101"/></g>
+<text x="52" y="52" class="b">Revoked by two approvers,</text><text x="52" y="70" class="s">CRL published at once</text>
+<text x="458" y="34" text-anchor="middle" class="b r">Uploads refused</text><text x="458" y="52" text-anchor="middle" class="s">measured: 30.6 s</text>
+<text x="848" y="52" text-anchor="end" class="b g">Promise: within 60 s</text><text x="848" y="70" text-anchor="end" class="s">stated in the policy</text>
+</svg></div></figure>
+</div></section>
+
+<section class="band" id="demo"><div class="in">
+<h2>What the recorded demo shows (spec §11.2, 5–8 minutes)</h2>
+<p><code>python -m tools.demo</code> runs these 11 steps in order and labels each with its test ID. Each card shows what you will see on screen. Never show private keys or passphrases while recording.</p>
+<div class="demo" id="demoCards"></div>
+<h3 style="margin-top:24px">Extra things you can show on the website</h3>
+<div class="demo" id="extraCards"></div>
+</div></section>
+
+<section class="band alt" id="proof"><div class="in">
+<h2>Proof: 27 of 27 tests pass</h2>
+<p>Each test starts a fresh throw-away lab, tries something, and saves what it observed to <code>evidence/tests/TC-xx.json</code>. A SHA-256 index in <code>evidence/INDEX.md</code> shows the evidence has not been edited.</p>
+<div class="tests" id="tests"></div>
+<h3 style="margin-top:28px">EX6: what happens to an upload on a bad branch link</h3>
+<p>The time for the branch PC to check its certificate status with OCSP itself, median of 5 runs:</p>
+<div class="bars" id="bars"></div>
+<p class="small mute" style="margin-top:10px">In the slow case, one extra round trip costs about 0.8 s. When the responder is unreachable, a PC with no saved answer fails closed after a 2 s timeout and keeps the upload in its outbox. A PC with a saved answer connects. With <b>OCSP stapling</b> (tested with OpenSSL), the server sends the status itself, so clients still got a signed "good" answer even with the responder down. That is why the report recommends stapling for production.</p>
+</div></section>
+
+<section class="band" id="words"><div class="in">
+<h2>Glossary for the viva</h2>
+<dl id="gloss"></dl>
+</div></section>
+
+<section class="band alt" id="run"><div class="in">
+<h2>Run it yourself</h2>
+<div class="grid2">
+<div>
+<button class="copy" id="copyBtn" type="button">Copy commands</button>
+<pre id="cmds">python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+
+python pkictl.py bootstrap      # root, issuing CA, all certificates, sample reports
+python run_lab.py               # starts :8888 :8443 :8080 :9443 + scheduler
+
+# second terminal, same venv
+python -m tools.demo            # the 11-step demo
+python -m pytest -v             # all 27 tests
+python -m tools.measure_revocation   # EX6 numbers</pre>
+</div>
+<div>
+<h3>Browser setup (once per PC)</h3>
+<p>1. Copy the lines from <code>scripts/hosts.txt</code> into the Windows hosts file (as admin).<br>
+2. Create a separate Firefox profile with <code>firefox -P</code>. Import <code>lab/public/root.cert.pem</code> into that profile only.<br>
+3. Open <code>https://portal.dhrubotara.test:8443</code>. Test phones are <code>01700000000</code>–<code>01700000002</code>, and the one-time code appears in <code>lab/logs/sms_outbox.jsonl</code>.<br>
+4. If you run <code>bootstrap --force</code>, the root changes, so import the new root again.</p>
+<p class="small mute">The full report is <code>report/report.pdf</code>. Operator steps are in <code>docs/RUNBOOK.md</code>.</p>
+</div>
+</div>
+<p class="note">Dhrubotara Diagnostics is the course's fictional organisation; all names and data are synthetic.</p>
+</div></section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PF=[
+["Branch uploads use plain HTTP and one shared password per branch","Mutual TLS: every branch PC has its own certificate, and the server knows exactly which PC sent what","TC-07, TC-08a–e"],
+["Portal uses a self-signed certificate; staff tell patients to click past the warning","A real chain from our CA; the root is trusted in the client, so there is no warning to click","TC-01, TC-02"],
+["Portal private key sits on a shared drive","Keys are generated on the server that uses them, encrypted, and never exported","TC-21"],
+["TLS 1.0 and old ciphers are allowed for one old instrument PC","Portal accepts TLS 1.3 only; upload API allows TLS 1.2 with strong AEAD ciphers just for that PC (D-01)","TC-11, TC-12"],
+["Reports carry a scanned signature image that anyone can edit","Each pathologist signs digitally with a personal key, plus a trusted timestamp","TC-13, TC-14"],
+["No certificate list, no expiry tracking, no revocation","CA database, CRL + OCSP, expiry alerts at 30/14/7 days, IT console inventory","TC-09, TC-10"],
+["2025: portal certificate expired on a Friday, a day of outage","Expiry monitor warns 30, 14 and 7 days before; branch PCs warn staff too","TC-10"],
+["2026: an edited \"normal\" report circulated in a messaging group","Anyone can check a PDF at /verify or via its QR code; edits show as MODIFIED","TC-14, tamper lab"],
+["2026: a cloned-voice \"managing director\" call asks for key files","No action on calls alone; call-back, two approvers, and key export is impossible","TC-16"]];
+document.getElementById('pf').innerHTML=PF.map(r=>`<div class="p">${esc(r[0])}</div><div class="a">→</div><div class="f">${esc(r[1])}</div><div class="t"><span class="tag tg">${esc(r[2])}</span></div>`).join('');
+
+const LINE=[
+["Root ceremony","pkictl bootstrap creates the root key (encrypted) and the root certificate, valid 10 years. Afterwards the root is \"switched off\". It has been used only 3 times, each one logged."],
+["Root signs the issuing CA","5 years, pathLen 0, only dhrubotara.test names. From now on the issuing CA does all the daily work."],
+["Helper certificates","The issuing CA certifies the OCSP responder and the timestamp server, and publishes the first CRLs."],
+["Every component gets its ID","Each server, branch PC and pathologist makes its own key and request (CSR). The RA approves it with a call-back, a different operator issues it, and it is written to the transparency log."],
+["Start the lab","run_lab.py starts the repository, portal, HTTP redirect, upload API and scheduler."],
+["A branch uploads a sample","The branch PC connects with its client certificate. The upload API checks the chain, type, expiry, OCSP and registry, then stores the sample under that branch."],
+["The pathologist signs the report","The PDF gets a QR code, the pathologist's digital signature and a timestamp. Its SHA-256 goes into the issued-report register."],
+["The patient gets the result","Login with phone + one-time code over TLS 1.3. The patient downloads the report or sends a 7-day share link to the doctor."],
+["Anyone can check it","The doctor or employer scans the QR code or uploads the PDF to /verify and sees GENUINE or MODIFIED/REVOKED."],
+["Every day: watch and maintain","The scheduler re-publishes the CRL every 6 hours, warns before expiry, and checks the transparency log. IT revokes or renews with pkictl when needed."],
+["Prove it","pytest runs 27 tests in a throw-away lab, saves evidence with hashes, and the demo script replays the 11 demo steps."]];
+const st=(s,i)=>`<div class="st" data-n="${i+1}"><h3>${esc(s[0])}</h3><p>${esc(s[1])}</p></div>`;
+document.getElementById('lineA').innerHTML=LINE.slice(0,6).map((s,i)=>st(s,i)).join('');
+document.getElementById('lineB').innerHTML=LINE.slice(6).map((s,i)=>st(s,i+6)).join('');
+
+const DEMO=[
+["Introduction","Group, track, what you will show.","<span class='tag tb'>≤ 30 s</span>",""],
+["Lab topology and isolation","Ports 8888, 8443, 8080, 9443 on 127.0.0.1 with .test names only.","<span class='tag tg'>all local</span>",""],
+["Chain and offline root","Root → issuing CA → portal. The root key is not loaded by any service.","<span class='tag tg'>chain of 3 · root used 3×</span>","TC-01, TC-22"],
+["Portal over HTTPS","Padlock, TLS 1.3, TLS_AES_256_GCM_SHA384, HTTP sent to HTTPS with HSTS.","<span class='tag tg'>TLSv1.3</span>","TC-01, TC-19"],
+["Old protocol refused","TLS 1.0, 1.1 (and 1.2 to the portal) and weak ciphers try to connect.","<span class='tag tr'>protocol_version alert</span>","TC-11, TC-12"],
+["Branch uploads","A valid branch is stored; untrusted, expired, revoked and wrong-type certificates are each refused and logged.","<span class='tag tg'>201 stored</span> <span class='tag tr'>4 × refused</span>","TC-07, TC-08"],
+["Revoke and reject","Revoke a branch certificate, publish the CRL, and the next upload fails.","<span class='tag tr'>refused after 30.6 s</span>","TC-09"],
+["Expiry warning","A certificate with 10 days left raises a WARNING alert and a message on the branch PC.","<span class='tag ta'>WARNING</span>","TC-10"],
+["Genuine vs. edited report","Verify the real PDF, then a modified copy.","<span class='tag tg'>GENUINE</span> <span class='tag tr'>MODIFIED</span>","TC-13, TC-14"],
+["AI-driven threat","An urgent \"managing director\" call to revoke a certificate and send keys.","<span class='tag tr'>refused + alerts</span>","TC-16"],
+["Residual risks","Private-CA signatures lack legal weight, keys are in software, there is a 4 h outage window, and people can still be fooled.","<span class='tag ta'>≤ 30 s</span>",""]];
+document.getElementById('demoCards').innerHTML=DEMO.map((d,i)=>`<div class="card"><div class="n">Step ${i+1}${d[3]?' · '+esc(d[3]):''}</div><h3>${esc(d[0])}</h3><p>${esc(d[1])}</p><div class="res">${d[2]}</div></div>`).join('');
+
+const EXTRA=[
+["Tamper lab","/tamper-lab","Forge a report three ways: edit the text, add a hidden revision, rebuild it unsigned. The real verifier catches each one.","<span class='tag tr'>MODIFIED</span> <span class='tag tr'>NOT SIGNED</span>"],
+["PKI & SOC page","/trust","Live inventory, expiry dates, alerts, the certificate policy, repository and transparency log.","<span class='tag tb'>live status</span>"],
+["Signing studio","/admin/studio","Act as a pathologist: create a case, sign it, and watch it appear verified for the patient.","<span class='tag tg'>new GENUINE report</span>"],
+["Evidence gallery","/evidence","Every test result and screenshot, filterable by requirement.","<span class='tag tg'>E-01 … E-27</span>"],
+["Transparency monitor","/trust/transparency","Shows the hash chain. An out-of-policy certificate raises HIGH, and an edited log raises CRITICAL.","<span class='tag ta'>HIGH</span> <span class='tag tr'>CRITICAL</span>"],
+["Share links","/reports","Send a report link that expires in 7 days or can be withdrawn early.","<span class='tag tg'>200</span> → <span class='tag tr'>410 gone</span>"]];
+document.getElementById('extraCards').innerHTML=EXTRA.map(d=>`<div class="card"><div class="n"><code>${esc(d[1])}</code></div><h3>${esc(d[0])}</h3><p>${esc(d[2])}</p><div class="res">${d[3]}</div></div>`).join('');
+
+const T=[
+["TLS and the portal","TC-01, 02, 03, 04, 11, 12, 19",7,"Right chain accepted; rogue CA, wrong name, wrong cert type, old TLS, weak ciphers and plain HTTP all handled."],
+["Branch uploads (mTLS)","TC-07, 08a, 08b, 08c, 08d, 08e",6,"Valid branches stored; missing, untrusted, expired, revoked and wrong-type certificates refused."],
+["Revocation and expiry","TC-09, 10, 17",3,"Revoked in 30.6 s, expiry warning at 10 days, behaviour with the responder down."],
+["Signed reports","TC-13, 14, 15",3,"Genuine, edited and signer-revoked reports each get the right verdict."],
+["CA and keys","TC-05, 06, 21, 22",4,"Missing approval refused, outside names refused, 20 keys all encrypted, root limits hold."],
+["AI-driven threat","TC-16",1,"4 impersonation requests refused, 2 alerts."],
+["EX4 transparency","TC-18",1,"Out-of-policy issuance → HIGH; edited log → CRITICAL."],
+["Portal access","TC-20, 23",2,"Patients see only their own reports; share links, CSRF and admin lock-down work."]];
+document.getElementById('tests').innerHTML=T.map(t=>`<div><b>${esc(t[0])} <span class="tag tg">${t[2]} pass</span></b><span class="mute">${esc(t[1])}</span><br>${esc(t[3])}</div>`).join('');
+
+const B=[
+["Normal link, no saved answer",58.8,"var(--blue)","connected"],
+["Slow link (+150 ms), no saved answer",810.2,"var(--blue)","connected"],
+["Responder unreachable, no saved answer",2063.8,"var(--red)","fail closed → outbox"],
+["Responder unreachable, saved answer",2065.7,"var(--green)","connected"]];
+const max=2100;
+document.getElementById('bars').innerHTML=B.map(b=>`<div class="bar"><div class="l">${esc(b[0])}</div><div class="t"><i style="width:${(b[1]/max*100).toFixed(1)}%;--c:${b[2]}"></i></div><div class="v">${b[1].toLocaleString('en',{minimumFractionDigits:1})} ms<br><span class="small mute" style="font-weight:500">${esc(b[3])}</span></div></div>`).join('');
+
+const G=[
+["PKI","Public Key Infrastructure: the CAs, certificates, policies and checks that let machines trust each other."],
+["CA (certificate authority)","The office that signs certificates. Ours: an offline root and an online issuing CA."],
+["RA (registration authority)","The approval desk before the CA signs: tickets, call-backs, two approvers."],
+["Certificate / X.509","A signed record linking a name to a public key, with a validity period and allowed uses."],
+["Private key","The secret half. Whoever has it can act as that name, so it is always encrypted (PKCS#8 + scrypt)."],
+["CSR","Certificate Signing Request: \"here is my public key and name, please certify it\"."],
+["EKU / key usage","What a certificate may do: serverAuth, clientAuth, document signing, OCSP signing, timestamping."],
+["pathLen 0 · name constraints","Limits on the issuing CA: it cannot create sub-CAs, and it can only issue names under dhrubotara.test."],
+["TLS 1.3","The encryption for web traffic. Signed handshake, forward secrecy, no old weak ciphers."],
+["Mutual TLS (mTLS)","Both sides show certificates. The branch PC proves its identity, not just the server."],
+["HSTS","A header telling the browser \"only ever use HTTPS here\", which stops SSL-stripping."],
+["CRL","Certificate Revocation List: a signed list of cancelled serial numbers. Ours is valid 24 h and renewed every 6 h."],
+["OCSP","Ask the responder \"is serial X still good?\" and get a signed answer in real time."],
+["OCSP stapling","The server attaches a fresh OCSP answer to its handshake, so clients don't need to ask (EX6)."],
+["Fail-closed","If the status is unknown, refuse. We allow a signed cached answer for up to 4 h first (D-02)."],
+["PAdES","The standard for digital signatures inside PDF files."],
+["TSA / RFC 3161 timestamp","A trusted clock signs \"this hash existed at this time\", so signatures stay provable after expiry or revocation."],
+["Transparency log (EX4)","An append-only, hash-chained diary of every issued certificate, checked by a monitor."],
+["STRIDE","Threat types: Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege."],
+["Offline root","The root key is loaded only for signing ceremonies, so it is hard to steal."]];
+document.getElementById('gloss').innerHTML=G.map(g=>`<div><dt>${esc(g[0])}</dt><dd>${esc(g[1])}</dd></div>`).join('');
+
+const btn=document.getElementById('copyBtn');
+btn.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById('cmds').textContent);btn.textContent='Copied';}catch(e){btn.textContent='Select the text to copy';}setTimeout(()=>{btn.textContent='Copy commands'},2000);});
+}
+</script>
+</body>
+</html>

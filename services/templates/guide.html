@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block title %}How to verify a report — {{ org.name }}{% endblock %}
+{% block body %}
+<section class="page-head"><div class="container"><div class="crumbs"><a href="/">Home</a> / <a href="/verify">Verify</a> / Guide</div>
+  <h1>How to check a Dhrubotara report</h1><p>A one-page guide for doctors, clinics and employers. No technical knowledge needed.</p></div></section>
+<section class="section"><div class="container" style="max-width:920px">
+  <p class="lead">Every report is <b>digitally signed</b> by the pathologist who approved it. The signature proves <b>who</b> approved the report and that <b>nothing has changed</b> since. It works like a tamper-evident seal you can check online.</p>
+  <div class="grid grid-2">
+    <div class="card"><div class="icon-tile">{{ icon('qr') }}</div><h3>Option 1 — scan the QR code</h3>
+      <p class="muted">Scan the QR code at the bottom of the report with your phone camera. It opens our verify page for that report ID. Then upload the PDF to confirm it is the same file.</p></div>
+    <div class="card"><div class="icon-tile teal">{{ icon('upload') }}</div><h3>Option 2 — upload the PDF</h3>
+      <p class="muted">Open <code>https://portal.dhrubotara.test/verify</code> (check the padlock in the address bar), choose the PDF and press <b>Check report</b>.</p></div>
+  </div>
+  <h2 style="margin-top:44px">What the results mean</h2>
+  <div class="table-wrap"><table class="data">
+    <tr><td><span class="badge ok">GENUINE</span></td><td>Safe to rely on. Check that the patient name and report ID match what you expect.</td></tr>
+    <tr><td><span class="badge bad">MODIFIED</span></td><td>The document was changed after signing. Do not rely on it.</td></tr>
+    <tr><td><span class="badge bad">REVOKED</span></td><td>The signer's certificate was withdrawn (e.g. the key was lost). Ask us to re-confirm the report.</td></tr>
+    <tr><td><span class="badge bad">UNTRUSTED</span></td><td>Not signed with a Dhrubotara signing certificate.</td></tr>
+    <tr><td><span class="badge bad">NOT SIGNED / INVALID</span></td><td>No usable signature. Do not rely on it.</td></tr></table></div>
+  <div class="alert warn" style="margin-top:24px">{{ icon('phone') }}<div>If a result is not GENUINE, call us on <b>{{ org.hotline }}</b> — the number on this website, never a number printed in the document itself.</div></div>
+  <h2 style="margin-top:36px">In a PDF reader</h2>
+  <p>Adobe Acrobat Reader shows the signature panel with “signed by …@dhrubotara.test” and “document has not been modified”. It shows “validity unknown” unless it trusts the Dhrubotara root certificate (<a href="/trust/repository">fingerprint and download</a>). A real deployment would use a licensed certifying authority so no extra step is needed.</p>
+  <p class="muted">A printout or screenshot cannot be verified — always ask for the PDF or a share link.</p>
+</div></section>
+{% endblock %}

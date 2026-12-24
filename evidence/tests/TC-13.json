@@ -1,0 +1,29 @@
+{
+  "id": "TC-13",
+  "requirement": "CR8",
+  "threat": "Forged report accepted as genuine (2026 incident)",
+  "description": "Doctor uploads a genuine signed report to the portal /verify page",
+  "expected": "GENUINE, signer and timestamped signing time shown",
+  "observed": {
+    "summary": "GENUINE: Genuine. Signed by Dr. Ayesha Karim, Head of Pathology <pathologist.a@dhrubotara.test> at 2026-12-03T16:09:17.244926+00:00 and not changed since.",
+    "details": {
+      "coverage": "ENTIRE_FILE",
+      "docmdp_ok": true,
+      "field": "PathologistSignature",
+      "intact": true,
+      "modification_level": "NONE",
+      "profile": "doc-signing",
+      "revoked": false,
+      "signer": "Dr. Ayesha Karim, Head of Pathology <pathologist.a@dhrubotara.test>",
+      "signer_serial": "320875a615ff8da9ab79823be3256ec221a48a41",
+      "signing_time": "2026-12-03T16:09:17.244926+00:00",
+      "summary": "INTACT:TRUSTED,TIMESTAMP_TOKEN<INTACT:TRUSTED>,UNTOUCHED",
+      "timestamp_trusted": true,
+      "trusted": true,
+      "valid": true,
+      "verdict": "GENUINE"
+    }
+  },
+  "passed": true,
+  "test": "tests/test_pki.py::test_tc13_genuine_report_verifies"
+}
